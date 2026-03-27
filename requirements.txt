@@ -4,7 +4,7 @@
 psycopg2-binary==2.9.11
 
 # Cache
-redis==7.3.0
+redis==7.4.0
 
 # HTTP client
 requests==2.32.5
