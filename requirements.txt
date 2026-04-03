@@ -7,7 +7,7 @@ psycopg2-binary==2.9.11
 redis==7.3.0
 
 # HTTP client
-requests==2.32.5
+requests==2.33.1
 
 # Configuration
 pydantic==2.12.5
