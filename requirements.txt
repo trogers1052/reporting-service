@@ -15,7 +15,7 @@ pydantic-settings==2.13.1
 PyYAML==6.0.3
 
 # Metrics
-prometheus-client==0.24.1
+prometheus-client==0.25.0
 
 # Development & Testing
 pytest==9.0.2
