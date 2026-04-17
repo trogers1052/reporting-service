@@ -10,7 +10,7 @@ redis==7.3.0
 requests==2.32.5
 
 # Configuration
-pydantic==2.12.5
+pydantic==2.13.2
 pydantic-settings==2.13.1
 PyYAML==6.0.3
 
