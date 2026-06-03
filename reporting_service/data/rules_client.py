@@ -45,6 +45,12 @@ class RulesClient(RedisBase):
             password=settings.redis_password if settings.redis_password else None,
             socket_connect_timeout=5,
             socket_timeout=10,
+            # v0.1.0 RedisBase hardcoded retry_on_timeout=True; v0.2.0 defaults
+            # it to False, so set it explicitly to keep behavior identical.
+            retry_on_timeout=True,
+            # No reconnect loop: methods catch RedisError and return the cached
+            # value / default. _with_retry is never used here.
+            max_retries=0,
         )
         self.settings = settings
         self._config_cache: Optional[Dict] = None
@@ -74,12 +80,6 @@ class RulesClient(RedisBase):
         else:
             logger.error("Failed to connect to Redis for rules")
         return ok
-
-    def close(self) -> None:
-        """Close Redis connection."""
-        if self._redis:
-            self._redis.close()
-            self._redis = None
 
     def get_config(self, force_refresh: bool = False) -> Optional[Dict]:
         """

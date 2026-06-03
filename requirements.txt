@@ -10,7 +10,7 @@ redis==7.0.1
 requests==2.32.5
 
 # Shared platform library
-trading-py-commons @ git+https://github.com/trogers1052/trading-py-commons.git@v0.1.0
+trading-py-commons @ git+https://github.com/trogers1052/trading-py-commons.git@v0.2.0
 
 # Configuration
 pydantic==2.12.5
