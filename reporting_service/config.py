@@ -1,13 +1,18 @@
 """
 Reporting service configuration.
+
+``ReportingSettings`` subclasses :class:`trading_commons.config.BaseServiceSettings`,
+inheriting the shared Kafka / Redis / Telegram blocks, Docker-secrets support,
+the ``redis_url`` helper, and the **env > YAML > defaults** ``from_yaml`` loader
+(which fixes the precedence bug where YAML values silently shadowed env vars).
 """
 
 import os
-from typing import Any, Dict, Optional
+from typing import Optional
 
-import yaml
-from pydantic import Field, ConfigDict
-from pydantic_settings import BaseSettings
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from trading_commons.config import BaseServiceSettings
 
 
 class DatabaseConfig(BaseSettings):
@@ -45,8 +50,20 @@ class AnalysisConfig(BaseSettings):
     min_signal_confidence: float = 0.50
 
 
-class ReportingSettings(BaseSettings):
+class ReportingSettings(BaseServiceSettings):
     """Main reporting service settings."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="REPORTING_",
+        env_nested_delimiter="__",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    # Sensitive fields loadable from Docker secrets (/run/secrets/<name>).
+    SECRET_FIELDS = BaseServiceSettings.SECRET_FIELDS + ("redis_password",)
 
     # Database configs
     database: DatabaseConfig = Field(default_factory=DatabaseConfig)
@@ -54,9 +71,9 @@ class ReportingSettings(BaseSettings):
     # Analysis configs
     analysis: AnalysisConfig = Field(default_factory=AnalysisConfig)
 
-    # Redis configuration (for rules cache)
-    redis_host: str = Field(default="localhost")
-    redis_port: int = Field(default=6379)
+    # Redis configuration (for rules cache) — overrides BaseServiceSettings
+    # defaults to preserve reporting-service's historical values (db 1, and a
+    # string password rather than Optional[str]).
     redis_db: int = Field(default=1)
     redis_password: str = Field(default="")
 
@@ -81,49 +98,8 @@ class ReportingSettings(BaseSettings):
     # Output settings
     report_output_dir: str = Field(default="./reports")
 
-    # Logging
-    log_level: str = Field(default="INFO")
-
     # Daemon mode settings
     daemon_interval: int = Field(default=300)  # 5 minutes
-
-    model_config = ConfigDict(
-        env_prefix="REPORTING_",
-        env_nested_delimiter="__",
-    )
-
-    @classmethod
-    def from_yaml(cls, yaml_path: str) -> "ReportingSettings":
-        """Load settings from YAML file."""
-        if not os.path.exists(yaml_path):
-            return cls()
-
-        with open(yaml_path, "r") as f:
-            yaml_config = yaml.safe_load(f) or {}
-
-        return cls._parse_yaml_config(yaml_config)
-
-    @classmethod
-    def _parse_yaml_config(cls, config: Dict) -> "ReportingSettings":
-        """Parse YAML config into settings."""
-        kwargs = {}
-
-        if "database" in config:
-            kwargs["database"] = DatabaseConfig(**config["database"])
-
-        if "analysis" in config:
-            kwargs["analysis"] = AnalysisConfig(**config["analysis"])
-
-        for key in [
-            "decision_engine_config",
-            "risk_engine_config",
-            "report_output_dir",
-            "log_level",
-        ]:
-            if key in config:
-                kwargs[key] = config[key]
-
-        return cls(**kwargs)
 
 
 def load_settings(config_path: Optional[str] = None) -> ReportingSettings:

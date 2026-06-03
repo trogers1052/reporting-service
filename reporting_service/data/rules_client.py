@@ -2,6 +2,12 @@
 Rules client for reading rules from Redis cache.
 
 Reads rules published by decision-engine for trade analysis.
+
+The Redis connection lifecycle (client creation, socket timeouts, ping,
+reconnect, close) is provided by :class:`trading_commons.redisx.RedisBase`.
+Per-method error handling is unchanged: a transient failure is caught and the
+method returns its cached value / default rather than retrying, preserving the
+original (retry-free) semantics.
 """
 
 import json
@@ -10,6 +16,7 @@ from datetime import datetime
 from typing import Dict, List, Optional
 
 import redis
+from trading_commons.redisx import RedisBase
 
 from ..config import ReportingSettings
 
@@ -22,7 +29,7 @@ SYMBOL_RULES_PREFIX = "trading:rules:symbol:"
 EXIT_STRATEGY_KEY = "trading:rules:exit_strategy"
 
 
-class RulesClient:
+class RulesClient(RedisBase):
     """
     Client for reading rules from Redis cache.
 
@@ -31,34 +38,42 @@ class RulesClient:
     """
 
     def __init__(self, settings: ReportingSettings):
+        super().__init__(
+            host=settings.redis_host,
+            port=settings.redis_port,
+            db=settings.redis_db,
+            password=settings.redis_password if settings.redis_password else None,
+            socket_connect_timeout=5,
+            socket_timeout=10,
+        )
         self.settings = settings
-        self._redis: Optional[redis.Redis] = None
         self._config_cache: Optional[Dict] = None
         self._cache_time: Optional[datetime] = None
         self._cache_ttl_seconds = 60  # Refresh from Redis every 60 seconds
 
+    @property
+    def _redis(self) -> Optional[redis.Redis]:
+        """The live Redis client, or ``None`` when not connected.
+
+        Kept as the historical attribute name used throughout this module.
+        """
+        return self._client
+
+    @_redis.setter
+    def _redis(self, value: Optional[redis.Redis]) -> None:
+        self._client = value
+
     def connect(self) -> bool:
         """Connect to Redis."""
-        try:
-            self._redis = redis.Redis(
-                host=self.settings.redis_host,
-                port=self.settings.redis_port,
-                db=self.settings.redis_db,
-                password=self.settings.redis_password if self.settings.redis_password else None,
-                decode_responses=True,
-                socket_connect_timeout=5,
-                socket_timeout=10,
-                retry_on_timeout=True,
-            )
-            self._redis.ping()
+        ok = super().connect()
+        if ok:
             logger.info(
                 f"Rules client connected to Redis at "
-                f"{self.settings.redis_host}:{self.settings.redis_port}"
+                f"{self.host}:{self.port}"
             )
-            return True
-        except redis.RedisError as e:
-            logger.error(f"Failed to connect to Redis for rules: {e}")
-            return False
+        else:
+            logger.error("Failed to connect to Redis for rules")
+        return ok
 
     def close(self) -> None:
         """Close Redis connection."""
