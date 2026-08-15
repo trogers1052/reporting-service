@@ -7,7 +7,7 @@ psycopg2-binary==2.9.11
 redis==7.0.1
 
 # HTTP client
-requests==2.32.5
+requests==2.33.1
 
 # Shared platform library
 trading-py-commons @ git+https://github.com/trogers1052/trading-py-commons.git@v0.2.0
